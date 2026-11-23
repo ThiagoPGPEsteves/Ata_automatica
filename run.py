@@ -176,6 +176,14 @@ class AtaApplicationController:
                 self.selected_loopback_name,
                 loop_id,
             )
+            if self.recorder and self.recorder.is_recording:
+                logger.info("Gravação em andamento detectada. Aplicando hot-swap imediato dos dispositivos de áudio...")
+                self.recorder.switch_devices(
+                    mic_device_id=self.selected_mic_id,
+                    loopback_device_id=self.selected_loopback_id,
+                    mic_device_name=self.selected_mic_name,
+                    loopback_device_name=self.selected_loopback_name,
+                )
 
         dialog.devices_selected.connect(on_devices_saved)
         dialog.exec()

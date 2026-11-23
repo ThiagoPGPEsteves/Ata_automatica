@@ -313,6 +313,120 @@ class DualAudioRecorder:
         self._writer_thread.start()
         logger.info("Gravação de áudio iniciada com sucesso.")
 
+    def switch_devices(
+        self,
+        mic_device_id: Optional[int] = None,
+        loopback_device_id: Optional[int] = None,
+        mic_device_name: Optional[str] = None,
+        loopback_device_name: Optional[str] = None,
+    ) -> None:
+        """
+        Troca a quente (hot-swap) os streams de Microfone e Loopback durante uma gravação ativa,
+        sem interromper o arquivo WAV em andamento.
+        """
+        if not self._is_recording or not self._pyaudio_instance:
+            return
+
+        import pyaudiowpatch as pyaudio
+        from src.audio.devices import get_device_by_index, get_device_by_name, get_default_devices
+
+        mic_dev = None
+        if mic_device_name:
+            mic_dev = get_device_by_name(mic_device_name, is_loopback=False)
+        if not mic_dev and mic_device_id is not None:
+            mic_dev = get_device_by_index(mic_device_id)
+
+        loopback_dev = None
+        if loopback_device_name:
+            loopback_dev = get_device_by_name(loopback_device_name, is_loopback=True)
+        if not loopback_dev and loopback_device_id is not None:
+            loopback_dev = get_device_by_index(loopback_device_id)
+
+        if not mic_dev or not loopback_dev:
+            defaults = get_default_devices()
+            if not mic_dev:
+                mic_dev = defaults.get("mic")
+            if not loopback_dev:
+                loopback_dev = defaults.get("loopback")
+
+        # Hot-swap do Microfone
+        if mic_dev:
+            if self._mic_stream:
+                try:
+                    self._mic_stream.stop_stream()
+                    self._mic_stream.close()
+                except Exception:
+                    pass
+                self._mic_stream = None
+
+            mic_sr = mic_dev.sample_rate
+            mic_ch = mic_dev.channels
+            frames_per_buf = int(mic_sr * 0.1)
+
+            def mic_callback(in_data, frame_count, time_info, status):
+                if self._is_recording and not self._is_paused and in_data:
+                    mono = to_mono_int16(in_data, mic_ch)
+                    resampled = resample_to_target(mono, mic_sr, self.sample_rate)
+                    try:
+                        self._mic_queue.put_nowait(resampled)
+                    except queue.Full:
+                        self._dropped_mic_chunks += 1
+                return (None, pyaudio.paContinue)
+
+            try:
+                self._mic_stream = self._pyaudio_instance.open(
+                    format=pyaudio.paInt16,
+                    channels=mic_ch,
+                    rate=mic_sr,
+                    input=True,
+                    input_device_index=mic_dev.id,
+                    frames_per_buffer=frames_per_buf,
+                    stream_callback=mic_callback,
+                )
+                self._mic_stream.start_stream()
+                logger.info("Hot-swap de Microfone concluído para: %s", mic_dev)
+            except Exception as e:
+                logger.warning("Erro no hot-swap de Microfone: %s", e)
+
+        # Hot-swap do Loopback (Teams)
+        if loopback_dev:
+            if self._loop_stream:
+                try:
+                    self._loop_stream.stop_stream()
+                    self._loop_stream.close()
+                except Exception:
+                    pass
+                self._loop_stream = None
+
+            loop_sr = loopback_dev.sample_rate
+            loop_ch = loopback_dev.channels
+            frames_per_buf = int(loop_sr * 0.1)
+
+            def loop_callback(in_data, frame_count, time_info, status):
+                if self._is_recording and not self._is_paused and in_data:
+                    mono = to_mono_int16(in_data, loop_ch)
+                    resampled = resample_to_target(mono, loop_sr, self.sample_rate)
+                    try:
+                        self._loop_queue.put_nowait(resampled)
+                    except queue.Full:
+                        self._dropped_loop_chunks += 1
+                return (None, pyaudio.paContinue)
+
+            try:
+                self._loop_stream = self._pyaudio_instance.open(
+                    format=pyaudio.paInt16,
+                    channels=loop_ch,
+                    rate=loop_sr,
+                    input=True,
+                    input_device_index=loopback_dev.id,
+                    frames_per_buffer=frames_per_buf,
+                    stream_callback=loop_callback,
+                )
+                self._loop_stream.start_stream()
+                logger.info("Hot-swap de Loopback Teams concluído para: %s", loopback_dev)
+            except Exception as e:
+                logger.warning("Erro no hot-swap de Loopback Teams: %s", e)
+
     def pause(self):
         """Pausa a gravação."""
         if self._is_recording and not self._is_paused:
