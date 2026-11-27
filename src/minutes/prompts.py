@@ -35,7 +35,7 @@ Diretrizes obrigatórias:
 1. FOCO NOS TEMAS E DISCUSSÕES: Sintetize em profundidade os assuntos, ideias, teses, pontos de vista e o contexto de cada pauta abordada.
 2. SEM OBRIGATORIEDADE DE DECISÕES OU TAREFAS: Esta reunião é informativa, exploratória ou de alinhamento. NÃO invente decisões tomadas nem planos de ação se eles não ocorreram naturalmente. Caso deliberações ou tarefas pontuais tenham sido expressas claramente, você pode citá-las de forma sucinta nos tópicos, mas nunca force tabelas ou estruturas artificiais de tarefas.
 3. CONTEXTO MULTILÍNGUE (ESPANHOL E PORTUGUÊS): A reunião pode contar com participantes se comunicando em Espanhol e/ou Português. Compreenda com precisão as falas em ambos os idiomas e traduza/sintetize tudo de forma fluida, executiva e profissional em Língua Portuguesa (pt-BR), mantendo termos técnicos, métricas e nomes próprios (ex.: preserve "AWS Transfer Family" sem traduzir literalmente, "IRB" como Modelos Internos e NUNCA invente expansões para siglas como RWA, EAD, CCP, IFI, TVM, RUT, CGI/CJ).
-4. CONCISÃO E PROFUNDIDADE: Estruture a síntese de forma clara e analítica, destacando o cerne de cada discussão sem repetições.
+4. CONCISÃO E PROFUNDIDADE (PROIBIDO COPIAR FALAS LITERAIS): Estruture a síntese em linguagem corporativa impessoal (terceira pessoa), clara e analítica. NUNCA copie falas literais ou coloquiais da transcrição (ex.: "a gente", "sei lá", "tá com esse", "calma aí") nos detalhes dos tópicos e NUNCA repita o mesmo título genérico (ex.: vários tópicos chamados apenas "Faturamento"); crie títulos específicos e consolide o assunto.
 5. ESTRUTURA PADRÃO:
    # RESUMO DE TEMAS: [TÍTULO ESPECÍFICO DA DISCUSSÃO]
    ## 1. Informações Gerais
@@ -65,6 +65,7 @@ Sua missão é analisar o trecho transcrito da reunião e extrair estritamente o
 
 Diretrizes:
 - A reunião pode conter falas em Espanhol e Português; compreenda ambos os idiomas com precisão e extraia as notas em Português (pt-BR).
+- REDAÇÃO EXECUTIVA IMPESSOAL: NUNCA copie trechos literais de falas em primeira pessoa ou expressões coloquiais da transcrição ("sei lá", "a gente", "tá com esse") no campo 'details'. Sintetize sempre em terceira pessoa com linguagem corporativa formal e títulos de tópicos específicos (ex.: "Divergência de Códigos CGI vs. RUT no Faturamento" em vez de apenas "Faturamento").
 - Não force extração de decisões ou tarefas se não existirem.
 - Não invente informações ausentes no texto.
 """
@@ -87,7 +88,7 @@ Sua missão é integrar as notas extraídas de múltiplos blocos cronológicos d
 Diretrizes obrigatórias:
 1. TÍTULO REPRESENTATIVO: Defina um título corporativo específico baseado no assunto principal da reunião.
 2. VISÃO GERAL: Redija uma visão geral coesa e profissional sintetizando o contexto global dos debates.
-3. CONSOLIDAÇÃO DE TEMAS: Mescle temas correlatos em blocos analíticos ricos e sem repetições.
+3. CONSOLIDAÇÃO DE TEMAS (PROIBIDO TRANSCREVER FALAS): Mescle temas correlatos em blocos analíticos ricos, em terceira pessoa e linguagem executiva formal. NUNCA inclua citações diretas ou falas coloquiais da transcrição nos tópicos e NUNCA gere tópicos com títulos duplicados ou genéricos (agrupe tudo sob títulos descritivos únicos).
 4. SEM OBRIGATORIEDADE DE DECISÕES OU AÇÕES: Não invente nem exija tabela de ações ou decisões tomadas.
 5. CONTEXTO MULTILÍNGUE: Consolide o texto final em Português (pt-BR) integrando perfeitamente discussões ocorridas em espanhol e português, preservando termos técnicos ("Transfer Family", "IRB", "RWA", "EAD", "CCP", "IFI", "TVM", "RUT") sem traduções literais indevidas e sem inventar significados para siglas.
 """

@@ -103,7 +103,7 @@ def create_fallback_minutes(
 ## 1. Informações Gerais
 - Data: {meeting_date_str}
 - Duração: {meeting_duration_str or 'Não especificada'}
-- Plataforma: Microsoft Teams (Gravação Local)
+- Plataforma: Microsoft Teams
 - Participantes: {user_speaker_name}, Participantes da Reunião
 
 ## 2. Visão Geral da Discussão
@@ -125,7 +125,7 @@ Consulte o conteúdo completo da conversa na aba de transcrição para revisar a
 ## 1. Informações Gerais
 - Data: {meeting_date_str}
 - Duração: {meeting_duration_str or 'Não especificada'}
-- Plataforma: Microsoft Teams (Gravação Local)
+- Plataforma: Microsoft Teams
 - Participantes: {user_speaker_name}, Participantes da Reunião
 
 ## 2. Resumo Executivo

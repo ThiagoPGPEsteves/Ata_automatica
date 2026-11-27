@@ -246,7 +246,7 @@ class DocxMeetingMinutesBuilder:
 
         meta_items = [
             ("DATA DA REUNIÃO", date_val),
-            ("PLATAFORMA", "Microsoft Teams (Gravação Dual-Channel)"),
+            ("PLATAFORMA", "Microsoft Teams"),
             ("PARTICIPANTES", participants_val),
             (status_label, status_val),
         ]
