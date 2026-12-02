@@ -140,6 +140,7 @@ class AtaApplicationController:
         self.floating_widget.pause_requested.connect(self.pause_recording)
         self.floating_widget.resume_requested.connect(self.resume_recording)
         self.floating_widget.stop_requested.connect(self.stop_and_process)
+        self.floating_widget.rag_requested.connect(self.show_rag_dialog)
         self.floating_widget.settings_requested.connect(self.open_audio_settings)
         self.floating_widget.minimize_tray_requested.connect(self.hide_to_tray)
         self.floating_widget.close_requested.connect(self.exit_app)
@@ -149,6 +150,7 @@ class AtaApplicationController:
         self.tray_icon.pause_requested.connect(self.pause_recording)
         self.tray_icon.resume_requested.connect(self.resume_recording)
         self.tray_icon.stop_requested.connect(self.stop_and_process)
+        self.tray_icon.rag_requested.connect(self.show_rag_dialog)
         self.tray_icon.settings_requested.connect(self.open_audio_settings)
         self.tray_icon.show_widget_requested.connect(self.show_floating_widget)
         self.tray_icon.review_requested.connect(self.show_review_dialog)
@@ -326,6 +328,10 @@ class AtaApplicationController:
         self.review_dialog.show()
         self.review_dialog.raise_()
         self.review_dialog.activateWindow()
+
+    def show_rag_dialog(self):
+        """Abre a janela diretamente na aba 'Pergunte às Atas' (RAG), sem exigir gravação prévia."""
+        self.review_dialog.open_rag_tab()
 
     def hide_to_tray(self):
         """Minimiza a barra flutuante para a bandeja do Windows."""

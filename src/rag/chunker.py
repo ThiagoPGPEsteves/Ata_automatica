@@ -201,7 +201,7 @@ class SessionChunker:
         chunk_idx = 0
 
         title = data.get("title", "Ata de Reunião")
-        summary = data.get("summary", "")
+        summary = data.get("executive_summary") or data.get("summary", "")
 
         # 1. Chunk de Resumo Executivo / Visão Geral
         if summary:
@@ -218,6 +218,33 @@ class SessionChunker:
                     metadata={
                         "chunk_type": "summary",
                         "title": title,
+                    },
+                )
+            )
+
+        # 1.b Chunks por Tópico / Tema Discutido (presentes em Resumo de Temas e Atas)
+        topics = data.get("topics", [])
+        for i, top in enumerate(topics, start=1):
+            if not isinstance(top, dict):
+                continue
+            t_name = str(top.get("topic", "")).strip()
+            t_det = str(top.get("details", "")).strip()
+            if not t_name and not t_det:
+                continue
+            chunk_idx += 1
+            chunks.append(
+                DocumentChunk(
+                    chunk_id=f"{session_id}_min_top_{chunk_idx:02d}",
+                    session_id=session_id,
+                    source="minutes",
+                    start_sec=0.0,
+                    end_sec=0.0,
+                    speakers=["Ata Executiva"],
+                    text=f"Tópico da Reunião ({title}) - {t_name}:\n{t_det}",
+                    metadata={
+                        "chunk_type": "topic",
+                        "index": i,
+                        "topic": t_name,
                     },
                 )
             )
@@ -264,7 +291,7 @@ class SessionChunker:
             action = item.get("action") or item.get("description") or ""
             owner = item.get("owner") or "Não definido"
             deadline = item.get("deadline") or "A combinar"
-            evidence = item.get("evidence") or ""
+            evidence = item.get("evidence_ts") or item.get("evidence") or ""
 
             if not action.strip():
                 continue

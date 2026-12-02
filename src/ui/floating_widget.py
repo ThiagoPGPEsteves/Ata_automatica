@@ -84,6 +84,7 @@ class FloatingWidget(QWidget):
     pause_requested = pyqtSignal()
     resume_requested = pyqtSignal()
     stop_requested = pyqtSignal()
+    rag_requested = pyqtSignal()
     settings_requested = pyqtSignal()
     minimize_tray_requested = pyqtSignal()
     close_requested = pyqtSignal()
@@ -160,6 +161,14 @@ class FloatingWidget(QWidget):
                 border: 1px solid #4B5267;
                 color: #7B849C;
             }
+            QPushButton#btnRag {
+                background-color: #1F4E79;
+                color: #FFFFFF;
+                border: 1px solid #2E75B6;
+            }
+            QPushButton#btnRag:hover {
+                background-color: #2E75B6;
+            }
             QPushButton#btnMinimize {
                 background-color: transparent;
                 color: #A0AEC0;
@@ -229,6 +238,13 @@ class FloatingWidget(QWidget):
         self.btn_stop.setEnabled(False)
         self.btn_stop.clicked.connect(self._on_stop_clicked)
         layout.addWidget(self.btn_stop)
+
+        # 5.b Botão Pergunte às Atas (RAG) - disponível sem precisar gravar
+        self.btn_rag = QPushButton("🔎 Atas", self.main_container)
+        self.btn_rag.setObjectName("btnRag")
+        self.btn_rag.setToolTip("Pergunte às suas Atas (Consultar reuniões anteriores via IA sem precisar gravar)")
+        self.btn_rag.clicked.connect(self.rag_requested.emit)
+        layout.addWidget(self.btn_rag)
 
         # 6. Botão Configurações de Áudio
         self.btn_settings = QPushButton("⚙", self.main_container)

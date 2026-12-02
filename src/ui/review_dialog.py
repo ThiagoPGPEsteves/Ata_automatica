@@ -308,6 +308,62 @@ class ReviewDialog(QDialog):
         t3_layout.addWidget(self.txt_streaming)
         self.tabs.addTab(tab_logs, "⚙️ Streaming / Logs")
 
+        # Aba 4: Pergunte às suas Atas (RAG Local)
+        tab_rag = QWidget()
+        t4_layout = QVBoxLayout(tab_rag)
+        t4_layout.setSpacing(10)
+
+        rag_filter_layout = QHBoxLayout()
+        rag_filter_layout.setSpacing(8)
+        lbl_rag_scope = QLabel("ESCOPO DA BUSCA:")
+        lbl_rag_scope.setStyleSheet("color: #38BDF8; font-weight: bold;")
+        rag_filter_layout.addWidget(lbl_rag_scope)
+
+        self.combo_rag_session = QComboBox(tab_rag)
+        self.combo_rag_session.addItem("📚 Todas as reuniões gravadas", None)
+        rag_filter_layout.addWidget(self.combo_rag_session, 1)
+
+        self.btn_rag_load_session = QPushButton("📂 Carregar Ata Selecionada", tab_rag)
+        self.btn_rag_load_session.setObjectName("btnSecondary")
+        self.btn_rag_load_session.setToolTip("Carrega a ata e a transcrição da sessão selecionada no editor para revisão ou exportação")
+        self.btn_rag_load_session.clicked.connect(self._load_selected_rag_session)
+        rag_filter_layout.addWidget(self.btn_rag_load_session)
+
+        self.btn_rag_refresh = QPushButton("🔄 Indexar Pendentes", tab_rag)
+        self.btn_rag_refresh.setObjectName("btnSecondary")
+        self.btn_rag_refresh.setToolTip("Atualiza a lista de reuniões e indexa sessões novas/alteradas no banco vetorial")
+        self.btn_rag_refresh.clicked.connect(lambda: self._refresh_rag_sessions(auto_index=True))
+        rag_filter_layout.addWidget(self.btn_rag_refresh)
+
+        t4_layout.addLayout(rag_filter_layout)
+
+        rag_query_layout = QHBoxLayout()
+        rag_query_layout.setSpacing(8)
+        self.txt_rag_query = QLineEdit(tab_rag)
+        self.txt_rag_query.setPlaceholderText(
+            "Faça uma pergunta sobre suas reuniões (ex: Qual foi o impacto da simulação do Chile? O que foi dito sobre a Cristal?)..."
+        )
+        self.txt_rag_query.returnPressed.connect(self._run_rag_query)
+        rag_query_layout.addWidget(self.txt_rag_query, 1)
+
+        self.btn_rag_ask = QPushButton("🔎 Perguntar à IA", tab_rag)
+        self.btn_rag_ask.clicked.connect(self._run_rag_query)
+        rag_query_layout.addWidget(self.btn_rag_ask)
+
+        t4_layout.addLayout(rag_query_layout)
+
+        t4_layout.addWidget(QLabel("RESPOSTA FUNDAMENTADA E CITAÇÕES RASTREÁVEIS (FONTES [F1, F2...]):"))
+        self.txt_rag_answer = QTextEdit(tab_rag)
+        self.txt_rag_answer.setReadOnly(True)
+        self.txt_rag_answer.setPlaceholderText(
+            "Digite sua pergunta acima e clique em 'Perguntar à IA'.\n"
+            "O assistente buscará os trechos exatos nas transcrições e atas gravadas, "
+            "indicando a sessão, o horário (MM:SS) e quem falou."
+        )
+        t4_layout.addWidget(self.txt_rag_answer, 1)
+
+        self.tabs.addTab(tab_rag, "🔎 Pergunte às Atas")
+
         main_layout.addWidget(self.tabs)
 
         # 3. Barra Inferior de Ações
@@ -799,4 +855,190 @@ class ReviewDialog(QDialog):
         """Garante encerramento seguro de workers ao fechar a janela."""
         if hasattr(self, "_regen_worker") and self._regen_worker and self._regen_worker.isRunning():
             self._regen_worker.wait(1000)
+        if hasattr(self, "_rag_worker") and self._rag_worker and self._rag_worker.isRunning():
+            self._rag_worker.wait(1000)
         super().closeEvent(event)
+
+    def open_rag_tab(self):
+        """Abre a janela diretamente na aba 'Pergunte às Atas' sem exigir gravação prévia."""
+        self._refresh_rag_sessions(auto_index=False)
+        rag_tab_idx = self.tabs.count() - 1
+        self.tabs.setCurrentIndex(rag_tab_idx)
+        if not self._is_processing:
+            self.lbl_progress_status.setText("Pronto para consultar suas reuniões gravadas via RAG.")
+            self.progress_bar.setValue(100)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.txt_rag_query.setFocus()
+
+    def _refresh_rag_sessions(self, auto_index: bool = False):
+        """Popula o combo de sessões disponíveis em sessions/ e opcionalmente indexa pendentes."""
+        try:
+            from src.pipeline.session import SessionStore
+            store = SessionStore()
+            sessions = store.list_sessions()
+            current_data = self.combo_rag_session.currentData()
+
+            self.combo_rag_session.clear()
+            self.combo_rag_session.addItem("📚 Todas as reuniões gravadas", None)
+
+            for s in sessions:
+                if not (s.has_transcript() or s.has_minutes()):
+                    continue
+                manifest = s.load_manifest()
+                title = manifest.get("minutes_title") or "Reunião Gravada"
+                label = f"{s.session_id} — {title[:55]}"
+                self.combo_rag_session.addItem(label, s.session_id)
+
+            if current_data:
+                idx = self.combo_rag_session.findData(current_data)
+                if idx >= 0:
+                    self.combo_rag_session.setCurrentIndex(idx)
+
+            if auto_index:
+                self.lbl_progress_status.setText("Indexando sessões pendentes no banco vetorial RAG...")
+                self.progress_bar.setValue(50)
+                self.btn_rag_refresh.setEnabled(False)
+
+                class RagIndexWorker(QThread):
+                    finished_index = pyqtSignal(dict)
+                    error_index = pyqtSignal(str)
+
+                    def run(self):
+                        try:
+                            from src.rag.service import RagService
+                            res = RagService().index_all_pending()
+                            self.finished_index.emit(res)
+                        except Exception as e:
+                            self.error_index.emit(str(e))
+
+                self._rag_index_worker = RagIndexWorker()
+
+                def on_idx_done(res: dict):
+                    self.btn_rag_refresh.setEnabled(True)
+                    self.set_progress(
+                        f"Índice RAG atualizado ({res.get('indexed', 0)} nova(s), {res.get('skipped', 0)} já indexada(s)).",
+                        100,
+                    )
+
+                def on_idx_err(err: str):
+                    self.btn_rag_refresh.setEnabled(True)
+                    self.set_progress(f"Aviso ao indexar RAG: {err}", 0)
+
+                self._rag_index_worker.finished_index.connect(on_idx_done)
+                self._rag_index_worker.error_index.connect(on_idx_err)
+                self._rag_index_worker.start()
+
+        except Exception as e:
+            self.lbl_progress_status.setText(f"Erro ao listar sessões: {e}")
+
+    def _load_selected_rag_session(self):
+        """Carrega a ata e transcrição da sessão selecionada no combo diretamente nas abas de revisão."""
+        sess_id = self.combo_rag_session.currentData()
+        if not sess_id:
+            QMessageBox.information(
+                self,
+                "Selecione uma Reunião",
+                "Selecione uma reunião específica na lista 'ESCOPO DA BUSCA' para carregar sua ata e transcrição.",
+            )
+            return
+
+        try:
+            import json
+            from src.pipeline.session import SessionStore
+            store = SessionStore()
+            session = store.get_session(sess_id)
+            if not session:
+                return
+
+            transcript_text = ""
+            if session.has_transcript():
+                data_t = json.loads(session.transcript_path.read_text(encoding="utf-8"))
+                transcript_text = data_t.get("text", "") if isinstance(data_t, dict) else str(data_t)
+
+            minutes_obj = MeetingMinutes(title=f"Reunião {sess_id}")
+            if session.has_minutes():
+                data_m = json.loads(session.minutes_path.read_text(encoding="utf-8"))
+                minutes_obj = MeetingMinutes.from_dict(data_m)
+
+            self.load_minutes(minutes_obj, transcript_text)
+            if session.has_docx():
+                self.last_exported_path = session.docx_path
+            self.set_progress(f"Sessão '{sess_id}' carregada com sucesso!", 100)
+        except Exception as e:
+            QMessageBox.warning(self, "Erro ao Carregar Sessão", f"Não foi possível carregar a sessão '{sess_id}':\n{e}")
+
+    def _run_rag_query(self):
+        """Executa consulta semântica RAG em thread secundária e exibe resposta com citações."""
+        query = self.txt_rag_query.text().strip()
+        if not query:
+            QMessageBox.warning(self, "Pergunta Vazia", "Digite uma pergunta para consultar suas reuniões.")
+            return
+
+        session_id = self.combo_rag_session.currentData()
+        self.btn_rag_ask.setEnabled(False)
+        self.txt_rag_query.setEnabled(False)
+        self.txt_rag_answer.setPlainText("🔎 Buscando trechos relevantes nas atas e consultando a IA local...")
+        self.set_progress("Consultando índice vetorial RAG e sintetizando resposta...", 60)
+
+        class RagQueryWorker(QThread):
+            finished_ok = pyqtSignal(object)
+            finished_err = pyqtSignal(str)
+
+            def __init__(self, q: str, sid: Optional[str]):
+                super().__init__()
+                self.q = q
+                self.sid = sid
+
+            def run(self):
+                try:
+                    from src.rag.service import RagService
+                    svc = RagService()
+                    # Indexa sessões pendentes rapidamente caso ainda não estejam no SQLite
+                    svc.index_all_pending()
+                    ans = svc.ask(query=self.q, session_id=self.sid, top_k=6)
+                    self.finished_ok.emit(ans)
+                except Exception as e:
+                    self.finished_err.emit(str(e))
+
+        self._rag_worker = RagQueryWorker(query, session_id)
+
+        def on_rag_ok(ans):
+            self.btn_rag_ask.setEnabled(True)
+            self.txt_rag_query.setEnabled(True)
+            self.set_progress("Resposta RAG concluída com sucesso!", 100)
+
+            lines = [
+                "RESPOSTA DA IA:",
+                ans.answer,
+                "",
+                "-" * 75,
+            ]
+            if ans.sources and ans.found:
+                lines.append("FONTES E TRECHOS CITADOS:")
+                lines.append("")
+                for src in ans.sources:
+                    spk = ", ".join(src.speakers) if src.speakers else "Participantes"
+                    orig = "Ata/Resumo" if src.source_type == "minutes" else "Transcrição"
+                    lines.append(
+                        f"[{src.id}] Reunião: {src.session_id} | Horário: {src.timestamp_str} | "
+                        f"Origem: {orig} | {spk} (Similaridade: {src.score:.1%})"
+                    )
+                    lines.append(f"    \"{src.excerpt}\"")
+                    lines.append("")
+            self.txt_rag_answer.setPlainText("\n".join(lines))
+
+        def on_rag_err(err_msg: str):
+            self.btn_rag_ask.setEnabled(True)
+            self.txt_rag_query.setEnabled(True)
+            self.set_progress("Falha na consulta RAG.", 0)
+            self.txt_rag_answer.setPlainText(
+                f"Não foi possível concluir a consulta RAG:\n\n{err_msg}\n\n"
+                "Verifique se o Ollama está em execução e se o modelo 'nomic-embed-text' está instalado "
+                "(ollama pull nomic-embed-text)."
+            )
+
+        self._rag_worker.finished_ok.connect(on_rag_ok)
+        self._rag_worker.finished_err.connect(on_rag_err)
+        self._rag_worker.start()

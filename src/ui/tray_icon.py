@@ -52,6 +52,7 @@ class AtaSystemTrayIcon(QSystemTrayIcon):
     stop_requested = pyqtSignal()
     show_widget_requested = pyqtSignal()
     review_requested = pyqtSignal()
+    rag_requested = pyqtSignal()
     settings_requested = pyqtSignal()
     open_output_dir_requested = pyqtSignal()
     exit_requested = pyqtSignal()
@@ -121,6 +122,10 @@ class AtaSystemTrayIcon(QSystemTrayIcon):
         self.act_review.setToolTip("Nenhuma ata gerada ou em processamento no momento.")
         self.act_review.triggered.connect(self.review_requested.emit)
         self.menu.addAction(self.act_review)
+
+        self.act_rag = QAction("🔎 Pergunte às suas Atas (RAG)...", self)
+        self.act_rag.triggered.connect(self.rag_requested.emit)
+        self.menu.addAction(self.act_rag)
 
         self.act_settings = QAction("⚙ Configurar Áudio & Fones...", self)
         self.act_settings.triggered.connect(self.settings_requested.emit)
